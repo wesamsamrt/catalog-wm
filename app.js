@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
   const cfg = window.SHOP_CONFIG || {};
   const client = window.supabase?.createClient(cfg.supabaseUrl, cfg.supabasePublishableKey);
   const imageCacheReady = (() => {
@@ -38,7 +38,7 @@
   function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(state.toastTimer);state.toastTimer=setTimeout(()=>el.classList.remove('show'),2400);}
   function setNotice(message=''){const n=$('notice');n.textContent=message;n.hidden=!message;}
   function showLoading(on){$('loading').hidden=!on;state.busy=on;}
-  const groupKey=p=>p.product_code?`code:${String(p.product_code).trim().toLocaleLowerCase()}`:`id:${p.id}`;
+  const groupKey=p=>{const category=String(p.category||'').trim().toLocaleLowerCase();return p.product_code?'code:'+category+'|'+String(p.product_code).trim().toLocaleLowerCase():'id:'+category+'|'+p.id;};
   function groupProducts(rows){const map=new Map();for(const p of rows){const key=groupKey(p);if(!map.has(key))map.set(key,{key,code:p.product_code||'',category:p.category||'',products:[],brands:new Map()});const g=map.get(key);if(!g.products.some(x=>String(x.id)===String(p.id)))g.products.push(p);const brand=String(p.company||'').trim();if(brand){const brandKey=brand.toLocaleLowerCase();if(!g.brands.has(brandKey))g.brands.set(brandKey,brand);}}return [...map.values()];}
   function detailUrl(p){const u=new URL('product.html',location.href);u.searchParams.set('id',p.id);if(p.product_code)u.searchParams.set('code',p.product_code);if(p.company)u.searchParams.set('company',p.company);return u.href;}
   function renderProducts(){
@@ -78,7 +78,7 @@
     if(!client){setNotice('تعذّر تهيئة الاتصال. تحقق من إعدادات Supabase في config.js.');return;}
     if(!state.catalog.length)showLoading(true);
     const rows=[];let start=0,batch=500;
-    while(true){const {data,error}=await client.from('store_products').select('id,category,type,company,product_code,price,quantity,models,colors,created_at').eq('is_active',true).order('created_at',{ascending:false}).range(start,start+batch-1);if(error){showLoading(false);if(!state.catalog.length)setNotice(`تعذّر تحميل المنتجات من قاعدة البيانات. ${error.message}`);return;}const page=data||[];rows.push(...page);if(page.length<batch)break;start+=page.length;}
+    while(true){const {data,error}=await client.from('store_products').select('id,category,type,company,product_code,price,quantity,models,colors,created_at,sort_order').eq('is_active',true).order('sort_order',{ascending:true,nullsFirst:false}).order('created_at',{ascending:false}).order('id',{ascending:true}).range(start,start+batch-1);if(error){showLoading(false);if(!state.catalog.length)setNotice(`تعذّر تحميل المنتجات من قاعدة البيانات. ${error.message}`);return;}const page=data||[];rows.push(...page);if(page.length<batch)break;start+=page.length;}
     setCatalog(rows);try{localStorage.setItem(CATALOG_CACHE_KEY,JSON.stringify({savedAt:Date.now(),products:rows}));}catch{}loadProducts();setNotice('');preloadCatalogImagesInBackground();
   }
   function loadProducts(append=false){
