@@ -53,13 +53,13 @@
     } catch { return {}; }
   }
 
-  async function put(id, blob) {
+  async function put(id, blob, source = null) {
     try {
       const db = await openDb();
       if (!db || !(blob instanceof Blob)) return false;
       return await new Promise(resolve => {
         const tx = db.transaction(STORE_NAME, 'readwrite');
-        tx.objectStore(STORE_NAME).put({ blob, savedAt: Date.now() }, String(id));
+        tx.objectStore(STORE_NAME).put({ blob, source: source == null ? null : String(source), savedAt: Date.now() }, String(id));
         tx.oncomplete = () => resolve(true);
         tx.onerror = tx.onabort = () => resolve(false);
       });
