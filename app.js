@@ -87,9 +87,12 @@
   async function loadProductImage(card){
     const id=card.dataset.productId;if(!id||state.imagePending.has(id)||state.imageCache.has(id))return;state.imagePending.add(id);
     try{
-      const cache=await imageCacheReady,cached=await cache?.get(id),item=state.catalog.find(p=>String(p.id)===id),raw=String(item?.image||''),sameSource=cached?.source===raw;
+      const cache=await imageCacheReady,cached=await cache?.get(id),item=state.catalog.find(p=>String(p.id)===id),hasImageMetadata=!!item&&Object.prototype.hasOwnProperty.call(item,'image');let raw=String(item?.image||''),sameSource=cached?.source===raw;
       if(cached?.blob&&(sameSource||!navigator.onLine)){const localUrl=URL.createObjectURL(cached.blob);state.imageCache.set(id,localUrl);showCardImage(id,localUrl);if((sameSource&&cache.isFresh(cached))||!navigator.onLine)return;}
-      if(!navigator.onLine)return;if(!raw){state.imageCache.set(id,'');return;}
+      if(!navigator.onLine)return;
+      // Older local catalog caches did not include the image URL; fetch it once for those entries.
+      if(!hasImageMetadata){const {data,error}=await client.from('store_products').select('image').eq('id',id).maybeSingle();if(error)return;raw=String(data?.image||'');}
+      if(!raw){state.imageCache.set(id,'');return;}
       const cacheable=await cache?.toThumbnail([imageUrl(raw,900,76),originalImageUrl(raw)],900,.76);
       if(cacheable){await cache.put(id,cacheable,raw);const localUrl=URL.createObjectURL(cacheable);state.imageCache.set(id,localUrl);showCardImage(id,localUrl,raw);}
       else{state.imageCache.set(id,raw);showCardImage(id,imageUrl(raw,480,68),raw);}
